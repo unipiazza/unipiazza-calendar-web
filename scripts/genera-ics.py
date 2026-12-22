@@ -14,6 +14,9 @@ QUI = Path(__file__).parent.parent
 DATI = QUI / "data/calendario-2027.json"
 OUT = QUI / "public/ics"
 APP = "https://calendario.unipiazza.it/"
+# «Inizio Saldi…» nei dati dura quanto i saldi, ma in un calendario sarebbe una barra di due mesi:
+# nel feed restano solo i primi giorni
+GIORNI_INIZIO = 5
 
 
 def piega(riga):
@@ -44,12 +47,15 @@ def main():
             if not idea:
                 continue
             inizio = e["date"].replace("-", "")
-            fine_d = dt.date.fromisoformat(e["end_date"] or e["date"]) + dt.timedelta(days=1)
+            ultimo = dt.date.fromisoformat(e["end_date"] or e["date"])
+            if e["name"].startswith("Inizio "):
+                ultimo = min(ultimo, dt.date.fromisoformat(e["date"]) + dt.timedelta(days=GIORNI_INIZIO - 1))
+            fine_d = ultimo + dt.timedelta(days=1)
             fine = fine_d.strftime("%Y%m%d")
             stella = "★ " if e["level"] == "imperdibile" else ""
             desc = f"{e['description']}\n\nPer parlare ai clienti. {idea['relazionale']}\n\nPer fare una promozione. {idea['promo']}\n\n{APP}?evento={e['id']}&categoria={c['id']}"
             righe += ["BEGIN:VEVENT", f"UID:{e['id']}-{c['id']}@calendario.unipiazza.it", f"DTSTAMP:{stamp}",
-                      f"DTSTART;VALUE=DATE:{inizio}", f"DTEND;VALUE=DATE:{fine}", f"SUMMARY:{esc(stella + e['name'])}",
+                      f"DTSTART;VALUE=DATE:{inizio}", f"DTEND;VALUE=DATE:{fine}", "TRANSP:TRANSPARENT", f"SUMMARY:{esc(stella + e['name'])}",
                       f"DESCRIPTION:{esc(desc)}", f"URL:{APP}?evento={e['id']}", f"CATEGORIES:{esc(c['label'])}"]
             if e["anticipo_giorni"]:
                 righe += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{esc('Tra ' + str(e['anticipo_giorni']) + ' giorni: ' + e['name'])}",
